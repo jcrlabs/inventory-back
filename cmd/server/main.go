@@ -57,6 +57,7 @@ func main() {
 	productRepo := repository.NewProductRepository(db)
 	categoryRepo := repository.NewCategoryRepository(db)
 	contactRepo := repository.NewContactRepository(db)
+	contactOptionRepo := repository.NewContactOptionRepository(db)
 
 	// Services
 	authSvc := services.NewAuthService(userRepo, tokenRepo, cfg.JWTSecret, cfg.JWTAccessTTLHours)
@@ -64,8 +65,9 @@ func main() {
 	// Handlers
 	authHandler := handlers.NewAuthHandler(authSvc, userRepo, cfg.DemoUserEmail)
 	userHandler := handlers.NewUserHandler(userRepo, authSvc)
-	productHandler := handlers.NewProductHandler(productRepo, categoryRepo, minioSvc)
+	productHandler := handlers.NewProductHandler(productRepo, categoryRepo, contactOptionRepo, minioSvc)
 	categoryHandler := handlers.NewCategoryHandler(categoryRepo)
+	contactOptionHandler := handlers.NewContactOptionHandler(contactOptionRepo)
 	contactHandler := handlers.NewContactHandler(contactRepo, productRepo)
 	statsHandler := handlers.NewStatsHandler(db)
 
@@ -185,6 +187,13 @@ func main() {
 
 		// Categories — admin only
 		adminOnly.DELETE("/categories/:id", categoryHandler.Delete)
+
+		// Contacts catalog — viewer+ read, manager+ write, admin delete
+		auth.GET("/contact-options", contactOptionHandler.List)
+		auth.GET("/contact-options/:id", contactOptionHandler.Get)
+		manage.POST("/contact-options", contactOptionHandler.Create)
+		manage.PUT("/contact-options/:id", contactOptionHandler.Update)
+		adminOnly.DELETE("/contact-options/:id", contactOptionHandler.Delete)
 
 		// Users — admin only
 		adminOnly.GET("/users", userHandler.List)

@@ -40,6 +40,8 @@ type Product struct {
 	ImageKey          string         `gorm:"column:image_key" json:"-"` // MinIO object key
 	CategoryID        *uuid.UUID     `gorm:"type:uuid" json:"category_id,omitempty"`
 	Category          *Category      `gorm:"foreignKey:CategoryID" json:"category,omitempty"`
+	ContactOptionID   *uuid.UUID     `gorm:"type:uuid" json:"contact_option_id,omitempty"`
+	ContactOption     *ContactOption `gorm:"foreignKey:ContactOptionID" json:"contact_option,omitempty"`
 	CreatedByID       uuid.UUID      `gorm:"type:uuid;not null" json:"created_by_id"`
 	CreatedBy         *User          `gorm:"foreignKey:CreatedByID" json:"created_by,omitempty"`
 	Contact           *Contact       `gorm:"foreignKey:ProductID" json:"contact,omitempty"`

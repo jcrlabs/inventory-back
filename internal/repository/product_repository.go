@@ -9,14 +9,15 @@ import (
 )
 
 type ProductFilter struct {
-	CategoryID *uuid.UUID
-	Search     string
-	Status     *string
-	Paid       *bool
-	Page       int
-	PageSize   int
-	SortBy     string // entry_date | exit_date | created_at
-	SortOrder  string // asc | desc
+	CategoryID      *uuid.UUID
+	ContactOptionID *uuid.UUID
+	Search          string
+	Status          *string
+	Paid            *bool
+	Page            int
+	PageSize        int
+	SortBy          string // entry_date | exit_date | created_at
+	SortOrder       string // asc | desc
 }
 
 type ProductRepository struct {
@@ -33,6 +34,7 @@ func (r *ProductRepository) FindAll(filter ProductFilter) ([]models.Product, int
 
 	query := r.db.Model(&models.Product{}).
 		Preload("Category").
+		Preload("ContactOption").
 		Preload("CreatedBy").
 		Preload("Contact").
 		Preload("Images", func(db *gorm.DB) *gorm.DB {
@@ -41,6 +43,9 @@ func (r *ProductRepository) FindAll(filter ProductFilter) ([]models.Product, int
 
 	if filter.CategoryID != nil {
 		query = query.Where("category_id = ?", filter.CategoryID)
+	}
+	if filter.ContactOptionID != nil {
+		query = query.Where("contact_option_id = ?", filter.ContactOptionID)
 	}
 	if filter.Search != "" {
 		query = query.Where("name ILIKE ? OR description ILIKE ? OR sku ILIKE ?",
@@ -90,6 +95,7 @@ func (r *ProductRepository) FindByID(id uuid.UUID) (*models.Product, error) {
 	var product models.Product
 	if err := r.db.
 		Preload("Category").
+		Preload("ContactOption").
 		Preload("CreatedBy").
 		Preload("Contact").
 		Preload("Images", func(db *gorm.DB) *gorm.DB {

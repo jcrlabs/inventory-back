@@ -44,20 +44,23 @@ type productMinioService interface {
 }
 
 type ProductHandler struct {
-	productRepo  productRepository
-	categoryRepo categoryRepository
-	minioSvc     productMinioService
+	productRepo       productRepository
+	categoryRepo      categoryRepository
+	contactOptionRepo contactOptionRepository
+	minioSvc          productMinioService
 }
 
 func NewProductHandler(
 	productRepo *repository.ProductRepository,
 	categoryRepo *repository.CategoryRepository,
+	contactOptionRepo *repository.ContactOptionRepository,
 	minioSvc *services.MinIOService,
 ) *ProductHandler {
 	return &ProductHandler{
-		productRepo:  productRepo,
-		categoryRepo: categoryRepo,
-		minioSvc:     minioSvc,
+		productRepo:       productRepo,
+		categoryRepo:      categoryRepo,
+		contactOptionRepo: contactOptionRepo,
+		minioSvc:          minioSvc,
 	}
 }
 
@@ -82,6 +85,7 @@ type CreateProductRequest struct {
 	Observations      string           `json:"observations" binding:"max=2000"`
 	Price             *float64         `json:"price" binding:"omitempty,gte=0"`
 	CategoryID        *uuid.UUID       `json:"category_id"`
+	ContactOptionID   *uuid.UUID       `json:"contact_option_id"`
 	Paid              *bool            `json:"paid"`
 	Status            string           `json:"status"`
 }
@@ -100,6 +104,7 @@ type UpdateProductRequest struct {
 	Observations      *string         `json:"observations" binding:"omitempty,max=2000"`
 	Price             *float64        `json:"price" binding:"omitempty,gte=0"`
 	CategoryID        *uuid.UUID      `json:"category_id"`
+	ContactOptionID   *uuid.UUID      `json:"contact_option_id"`
 	Paid              *bool           `json:"paid"`
 	Status            *string         `json:"status"`
 }
@@ -116,6 +121,9 @@ func (h *ProductHandler) List(c *gin.Context) {
 	}
 	if catID, err := uuid.Parse(c.Query("category_id")); err == nil {
 		filter.CategoryID = &catID
+	}
+	if contactID, err := uuid.Parse(c.Query("contact_option_id")); err == nil {
+		filter.ContactOptionID = &contactID
 	}
 	if s := c.Query("status"); s != "" && validStatuses[s] {
 		filter.Status = &s
@@ -194,6 +202,12 @@ func (h *ProductHandler) Create(c *gin.Context) {
 			return
 		}
 	}
+	if req.ContactOptionID != nil {
+		if _, err := h.contactOptionRepo.FindByID(*req.ContactOptionID); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "contact not found"})
+			return
+		}
+	}
 
 	status := models.ProductStatusEnProgreso
 	if req.Status != "" {
@@ -223,6 +237,7 @@ func (h *ProductHandler) Create(c *gin.Context) {
 		Observations:      req.Observations,
 		Price:             price,
 		CategoryID:        req.CategoryID,
+		ContactOptionID:   req.ContactOptionID,
 		CreatedByID:       userID,
 		Paid:              paid,
 		Status:            status,
@@ -293,6 +308,12 @@ func (h *ProductHandler) Update(c *gin.Context) {
 			return
 		}
 	}
+	if req.ContactOptionID != nil {
+		if _, err := h.contactOptionRepo.FindByID(*req.ContactOptionID); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "contact not found"})
+			return
+		}
+	}
 
 	if req.Name != nil {
 		product.Name = *req.Name
@@ -330,6 +351,9 @@ func (h *ProductHandler) Update(c *gin.Context) {
 	}
 	if req.CategoryID != nil {
 		product.CategoryID = req.CategoryID
+	}
+	if req.ContactOptionID != nil {
+		product.ContactOptionID = req.ContactOptionID
 	}
 	if req.Paid != nil {
 		product.Paid = *req.Paid
