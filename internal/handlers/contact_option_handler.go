@@ -31,6 +31,8 @@ func NewContactOptionHandler(contactOptionRepo *repository.ContactOptionReposito
 type CreateContactOptionRequest struct {
 	Name        string `json:"name" binding:"required,min=1,max=100"`
 	Description string `json:"description" binding:"max=500"`
+	Email       string `json:"email" binding:"omitempty,email,max=200"`
+	Phone       string `json:"phone" binding:"max=50"`
 }
 
 func (h *ContactOptionHandler) List(c *gin.Context) {
@@ -67,7 +69,7 @@ func (h *ContactOptionHandler) Create(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	option := &models.ContactOption{Name: req.Name, Description: req.Description}
+	option := &models.ContactOption{Name: req.Name, Description: req.Description, Email: req.Email, Phone: req.Phone}
 	if err := h.contactOptionRepo.Create(option); err != nil {
 		c.JSON(http.StatusConflict, gin.H{"error": "contact name already exists"})
 		return
@@ -97,6 +99,8 @@ func (h *ContactOptionHandler) Update(c *gin.Context) {
 	}
 	option.Name = req.Name
 	option.Description = req.Description
+	option.Email = req.Email
+	option.Phone = req.Phone
 	if err := h.contactOptionRepo.Update(option); err != nil {
 		slog.Error("update contact option", slog.String("id", id.String()), slog.String("error", err.Error()))
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update contact"})
