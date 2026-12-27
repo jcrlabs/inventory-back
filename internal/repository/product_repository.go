@@ -48,8 +48,11 @@ func (r *ProductRepository) FindAll(filter ProductFilter) ([]models.Product, int
 		query = query.Where("contact_option_id = ?", filter.ContactOptionID)
 	}
 	if filter.Search != "" {
-		query = query.Where("name ILIKE ? OR description ILIKE ? OR sku ILIKE ?",
-			"%"+filter.Search+"%", "%"+filter.Search+"%", "%"+filter.Search+"%")
+		pattern := "%" + filter.Search + "%"
+		query = query.Where(
+			"name ILIKE ? OR description ILIKE ? OR sku ILIKE ? OR contact_option_id IN "+
+				"(SELECT id FROM contact_options WHERE deleted_at IS NULL AND (name ILIKE ? OR email ILIKE ? OR phone ILIKE ?))",
+			pattern, pattern, pattern, pattern, pattern, pattern)
 	}
 	if filter.Status != nil {
 		query = query.Where("status = ?", *filter.Status)
