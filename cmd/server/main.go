@@ -121,11 +121,13 @@ func main() {
 	r.GET("/health", healthHandler.Health)
 	r.GET("/livez", healthHandler.Live)
 
-	// Swagger UI — public, no auth required
-	swaggerHandler := handlers.NewSwaggerHandler()
-	r.GET("/swagger", swaggerHandler.UI)
-	r.GET("/swagger/", swaggerHandler.UI)
-	r.GET("/swagger/doc.json", swaggerHandler.Spec)
+	// Swagger UI — solo fuera de producción
+	if !cfg.IsProduction() {
+		swaggerHandler := handlers.NewSwaggerHandler()
+		r.GET("/swagger", swaggerHandler.UI)
+		r.GET("/swagger/", swaggerHandler.UI)
+		r.GET("/swagger/doc.json", swaggerHandler.Spec)
+	}
 
 	api := r.Group("/api/v1")
 	api.Use(middleware.GlobalRateLimiter(200, time.Minute))
@@ -135,8 +137,14 @@ func main() {
 		middleware.LoginRateLimiter(10, 15*time.Minute),
 		authHandler.Login,
 	)
-	api.POST("/auth/register", authHandler.Register)
-	api.POST("/auth/refresh", authHandler.Refresh)
+	api.POST("/auth/register",
+		middleware.LoginRateLimiter(3, time.Hour),
+		authHandler.Register,
+	)
+	api.POST("/auth/refresh",
+		middleware.LoginRateLimiter(30, 15*time.Minute),
+		authHandler.Refresh,
+	)
 	api.GET("/auth/demo",
 		middleware.LoginRateLimiter(20, time.Minute),
 		authHandler.Demo,
@@ -157,7 +165,6 @@ func main() {
 		// Products — viewer+
 		auth.GET("/products", productHandler.List)
 		auth.GET("/products/:id", productHandler.Get)
-		auth.GET("/products/:id/contact", contactHandler.Get)
 
 		// Products — manager+
 		manage := auth.Group("")
@@ -169,6 +176,8 @@ func main() {
 			manage.POST("/products/:id/image", productHandler.UploadImage)
 			manage.POST("/products/:id/images", productHandler.AddImage)
 			manage.DELETE("/products/:id/images/:imageId", productHandler.DeleteImage)
+			// Datos de contacto del cliente: solo staff de gestión
+			manage.GET("/products/:id/contact", contactHandler.Get)
 			manage.PUT("/products/:id/contact", contactHandler.Upsert)
 			manage.DELETE("/products/:id/contact", contactHandler.Delete)
 		}

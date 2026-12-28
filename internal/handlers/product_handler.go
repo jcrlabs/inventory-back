@@ -147,6 +147,11 @@ func (h *ProductHandler) List(c *gin.Context) {
 	}
 
 	h.enrichImageURLs(products)
+	if !canSeeContacts(c) {
+		for i := range products {
+			products[i].Contact = nil
+		}
+	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"data":      products,
@@ -178,8 +183,19 @@ func (h *ProductHandler) Get(c *gin.Context) {
 		h.enrichImageURLs(slice)
 		*product = slice[0]
 	}
+	if !canSeeContacts(c) {
+		product.Contact = nil
+	}
 
 	c.JSON(http.StatusOK, product)
+}
+
+// canSeeContacts indica si el usuario puede ver los datos de contacto del cliente
+// (nombre, email, teléfono). Solo admin y manager; el resto recibe el producto sin ellos.
+func canSeeContacts(c *gin.Context) bool {
+	role, _ := c.Get(middleware.ContextKeyRole)
+	r, _ := role.(models.Role)
+	return r == models.RoleAdmin || r == models.RoleManager
 }
 
 func (h *ProductHandler) Create(c *gin.Context) {
