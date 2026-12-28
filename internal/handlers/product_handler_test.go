@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -561,5 +562,62 @@ func TestCategoryHandler_Delete_NotFound(t *testing.T) {
 
 	if w.Code != http.StatusNotFound {
 		t.Errorf("expected 404, got %d", w.Code)
+	}
+}
+
+// ── Contacto del cliente según rol ───────────────────────────────────────────
+
+func productWithContact() *models.Product {
+	p := fakeProduct()
+	p.Contact = &models.Contact{ID: uuid.New(), ProductID: p.ID, Name: "Cliente", Email: "cliente@example.com", Phone: "600000000"}
+	return p
+}
+
+func newProductRouterAs(role models.Role, repo productRepository) *gin.Engine {
+	r := gin.New()
+	r.Use(func(c *gin.Context) {
+		if role != "" {
+			c.Set(middleware.ContextKeyRole, role)
+		}
+		c.Next()
+	})
+	h := &ProductHandler{productRepo: repo, categoryRepo: &mockCategoryRepo{}}
+	r.GET("/products", h.List)
+	r.GET("/products/:id", h.Get)
+	return r
+}
+
+func TestProductHandler_Contact_VisibleByRole(t *testing.T) {
+	product := productWithContact()
+	repo := &mockProductRepo{
+		findAllFn: func(_ repository.ProductFilter) ([]models.Product, int64, error) {
+			return []models.Product{*productWithContact()}, 1, nil
+		},
+		findByIDFn: func(_ uuid.UUID) (*models.Product, error) { return productWithContact(), nil },
+	}
+
+	cases := []struct {
+		role    models.Role
+		visible bool
+	}{
+		{models.RoleAdmin, true},
+		{models.RoleManager, true},
+		{models.RoleViewer, false},
+		{"", false},
+	}
+	for _, tc := range cases {
+		for _, path := range []string{"/products", "/products/" + product.ID.String()} {
+			w := httptest.NewRecorder()
+			req, _ := http.NewRequest(http.MethodGet, path, nil)
+			newProductRouterAs(tc.role, repo).ServeHTTP(w, req)
+
+			if w.Code != http.StatusOK {
+				t.Fatalf("role %q %s: expected 200, got %d", tc.role, path, w.Code)
+			}
+			got := strings.Contains(w.Body.String(), "cliente@example.com")
+			if got != tc.visible {
+				t.Errorf("role %q %s: contact visible=%v, want %v", tc.role, path, got, tc.visible)
+			}
+		}
 	}
 }
